@@ -15,6 +15,21 @@ internal static class Ui
         catch (Exception ex) { ConfirmDialog.Tell(null, "Couldn't open that", ex.Message); }
     }
 
+    /// <summary>Opens <paramref name="url"/> in a Lark desktop window. False (and nothing opened) when the Lark client
+    /// isn't installed for this brand or couldn't be started; the caller then uses the browser.</summary>
+    public static bool OpenInLark(string brand, string url)
+    {
+        var scheme = AppLink.Scheme(brand);
+        try
+        {
+            using var k = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(scheme);
+            if (k?.GetValue("URL Protocol") == null) return false;
+            Process.Start(new ProcessStartInfo(AppLink.WebUrl(brand, url)) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) { Log.Info($"Couldn't open {scheme}:// link, using the browser: {ex.Message}"); return false; }
+    }
+
     public static void ShowInFolder(string full)
     {
         if (File.Exists(full) || Directory.Exists(full))

@@ -5,24 +5,31 @@ using LarkCloud.Core;
 
 namespace LarkCloud.App.UI;
 
-/// <summary>Sign in with the person's own Lark account (device flow: approve in the browser). Modal; read <see cref="Success"/> afterwards.</summary>
+/// <summary>Sign in with the person's own Lark account (device flow: approve the code on Lark's page). The page opens in
+/// the Lark desktop app when it's installed, otherwise in the browser. Modal; read <see cref="Success"/> afterwards.</summary>
 internal sealed partial class SignInDialog : Window
 {
     readonly Func<Task<DeviceFlow>> _start;
     readonly Func<DeviceFlow, CancellationToken, Task> _poll;
     readonly Func<string> _userName;
     readonly Action<string> _open;
+    readonly Func<string, bool> _openInLark;
     CancellationTokenSource _cts = new();
     DeviceFlow? _flow;
+    bool _inLark;
 
     public bool Success { get; private set; }
 
-    public SignInDialog(Func<Task<DeviceFlow>> start, Func<DeviceFlow, CancellationToken, Task> poll, Func<string> userName, Action<string>? open = null)
+    /// <param name="open">Opens a page in the browser.</param>
+    /// <param name="openInLark">Opens a page in the Lark desktop app; false when it can't (then the browser is used).</param>
+    public SignInDialog(Func<Task<DeviceFlow>> start, Func<DeviceFlow, CancellationToken, Task> poll, Func<string> userName,
+        Action<string>? open = null, Func<string, bool>? openInLark = null)
     {
         _start = start;
         _poll = poll;
         _userName = userName;
         _open = open ?? Ui.Open;
+        _openInLark = openInLark ?? (_ => false);
         InitializeComponent();
         Theme.Attach(this, mica: false);
         Loaded += async (_, _) => await RunAsync();
@@ -63,12 +70,12 @@ internal sealed partial class SignInDialog : Window
             Open.IsEnabled = true;
             Copy.IsEnabled = !string.IsNullOrEmpty(code);
             Open.Focus();
-            SetStatus("Waiting for you to approve in the browser…");
-            _open(_flow.Url);
+            ShowPage();
             await _poll(_flow, ct);
             Success = true;
             SetStatus($"Signed in as {_userName()}.", "");
             Open.IsEnabled = Copy.IsEnabled = false;
+            Browser.Visibility = Visibility.Collapsed;
             Log.Info($"Signed in as {_userName()}");
             await Task.Delay(800);
             Close();
@@ -86,11 +93,25 @@ internal sealed partial class SignInDialog : Window
             Retry.IsDefault = true;
             Retry.Focus();
             Copy.IsEnabled = false;
+            Browser.Visibility = Visibility.Collapsed;
             Log.Warn($"Sign-in failed: {ex.Message}");
         }
     }
 
-    void Open_Click(object sender, RoutedEventArgs e) { if (_flow != null) _open(_flow.Url); }
+    /// <summary>Lark desktop app first; the browser when it isn't installed. "Use browser instead" stays available.</summary>
+    void ShowPage(bool browser = false)
+    {
+        if (_flow == null) return;
+        _inLark = !browser && _openInLark(_flow.Url);
+        if (!_inLark) _open(_flow.Url);
+        Open.Content = _inLark ? "Open in Lark again" : "Open Lark sign-in page";
+        Browser.Visibility = _inLark ? Visibility.Visible : Visibility.Collapsed;
+        SetStatus(_inLark ? "Waiting for you to approve in the Lark app…" : "Waiting for you to approve in the browser…");
+    }
+
+    void Open_Click(object sender, RoutedEventArgs e) => ShowPage(browser: !_inLark);
+
+    void Browser_Click(object sender, RoutedEventArgs e) => ShowPage(browser: true);
 
     async void Retry_Click(object sender, RoutedEventArgs e) => await RunAsync();
 

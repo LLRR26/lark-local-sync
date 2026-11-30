@@ -48,6 +48,7 @@ internal sealed class TrayApp : IAppModel, IDisposable
         Motion.Changed += RefreshIcon;                 // Windows animation effects switched on or off
 
         if (!StartsWithWindows && !File.Exists(Path.Combine(AppPaths.DataDir, "startup-asked"))) { StartsWithWindows = true; File.WriteAllText(Path.Combine(AppPaths.DataDir, "startup-asked"), "1"); }
+        else if (StartsWithWindows) StartsWithWindows = true;   // re-point it at this exe, e.g. after moving to the installed copy
 
         _updater.Ready += _ => Ui_(RefreshIcon);       // the badge on the tray icon; no notification
         _updater.Start();
@@ -62,7 +63,7 @@ internal sealed class TrayApp : IAppModel, IDisposable
         if (!_svc.Config.IsConfigured)
         {
             ConfirmDialog.Tell(null, "Not set up yet",
-                $"{AppPaths.AppTitle} isn't set up yet: the IT config.json next to LarkCloud.exe has no Lark app ID and secret.\n\n{_svc.Config.ItConfigPath}");
+                $"{AppPaths.AppTitle} isn't set up yet.\n\nInstall it with the installer from IT (LarkCloud-Setup.exe in the Lark Wiki), then open it again.\n\nFor IT: no Lark app ID and secret in {_svc.Config.ItConfigPath}");
             return;
         }
         if (!_svc.Auth.SignedIn && !SignIn()) return;
@@ -73,7 +74,8 @@ internal sealed class TrayApp : IAppModel, IDisposable
     bool SignIn()
     {
         if (_modalOpen) return false;
-        var f = new SignInDialog(() => _svc.Auth.StartDeviceFlowAsync(), (flow, ct) => _svc.Auth.PollDeviceFlowAsync(flow, ct), () => _svc.Auth.UserName);
+        var f = new SignInDialog(() => _svc.Auth.StartDeviceFlowAsync(), (flow, ct) => _svc.Auth.PollDeviceFlowAsync(flow, ct), () => _svc.Auth.UserName,
+            openInLark: url => Ui.OpenInLark(_svc.Config.Brand, url));
         ShowModal(f);
         if (f.Success) _svc.SignedIn();
         return f.Success;

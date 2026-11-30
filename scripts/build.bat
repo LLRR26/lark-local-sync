@@ -11,11 +11,11 @@ if errorlevel 1 goto nodotnet
 dotnet --list-sdks | findstr /b "8. 9. 10." >nul
 if errorlevel 1 goto nodotnet
 
-echo [1/4] Closing Lark Cloud Drive if it is running...
+echo [1/5] Closing Lark Cloud Drive if it is running...
 taskkill /im LarkCloud.exe /f >nul 2>nul
 timeout /t 2 /nobreak >nul
 
-echo [2/4] Running the tests...
+echo [2/5] Running the tests...
 dotnet test tests\LarkCloud.Tests -c Release --nologo -v q
 if errorlevel 1 (
   echo.
@@ -23,7 +23,7 @@ if errorlevel 1 (
   goto end
 )
 
-echo [3/4] Building LarkCloud.exe ...
+echo [3/5] Building LarkCloud.exe ...
 if exist "dist\LarkCloud\LarkCloud.exe" del /f /q "dist\LarkCloud\LarkCloud.exe" >nul 2>nul
 if exist "dist\LarkCloud\LarkCloud.exe" (
   echo.
@@ -39,7 +39,7 @@ if errorlevel 1 (
 )
 del /q "dist\LarkCloud\*.pdb" >nul 2>nul
 
-echo [4/4] Settings (config.json)...
+echo [4/5] Settings (config.json)...
 if exist "dist\LarkCloud\config.json" (
   echo   Keeping the existing dist\LarkCloud\config.json
 ) else if exist "..\lark-drive-sync\dist\LarkDriveSync\config.json" (
@@ -53,9 +53,42 @@ if exist "dist\LarkCloud\config.json" (
   echo   Created dist\LarkCloud\config.json - fill in app_id and app_secret before running.
 )
 
+echo [5/5] Building the installer (LarkCloud-Setup.exe)...
+set "ISCC="
+if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
+if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Setup 6\ISCC.exe"
+if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
+if not defined ISCC goto noinno
+findstr /c:"PASTE_APP_SECRET" "dist\LarkCloud\config.json" >nul
+if not errorlevel 1 goto noconfig
+set "VER="
+for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "([xml](Get-Content 'src\LarkCloud.App\LarkCloud.App.csproj')).Project.PropertyGroup.Version"`) do set "VER=%%v"
+if exist "dist\LarkCloud-Setup.exe" del /f /q "dist\LarkCloud-Setup.exe" >nul 2>nul
+"%ISCC%" /Q /DAppVersion=%VER% installer\LarkCloud.iss
+if errorlevel 1 (
+  echo.
+  echo  The installer build failed. Send the output above to IT.
+  goto end
+)
+
 echo.
-echo  Done:  dist\LarkCloud\LarkCloud.exe
-echo  Hand out the whole dist\LarkCloud folder (LarkCloud.exe + config.json).
+echo  Done:
+echo    dist\LarkCloud-Setup.exe      - for staff: share it in the Lark Wiki (company only, it holds the app secret)
+echo    dist\LarkCloud\LarkCloud.exe  - for the GitHub release (auto-updates)
+goto end
+
+:noinno
+echo   Skipped: Inno Setup 6 isn't installed on this PC. Install it from https://jrsoftware.org/isdl.php
+echo   (or: winget install JRSoftware.InnoSetup), then run this again.
+goto doneexe
+
+:noconfig
+echo   Skipped: fill in app_id and app_secret in dist\LarkCloud\config.json first, then run this again.
+goto doneexe
+
+:doneexe
+echo.
+echo  Done:  dist\LarkCloud\LarkCloud.exe (no installer was built)
 goto end
 
 :nodotnet

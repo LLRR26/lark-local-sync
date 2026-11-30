@@ -150,19 +150,39 @@ Some features need extra scopes. See [Optional features](#optional-features-extr
 
 ### 1. Build (IT, once)
 
-1. Install the **.NET 8 SDK** on the build PC only. Staff PCs don't need it.
+1. Install the **.NET 8 SDK** and **[Inno Setup 6](https://jrsoftware.org/isdl.php)** (`winget install JRSoftware.InnoSetup`)
+   on the build PC only. Staff PCs need neither.
 2. Double-click `scripts\build.bat`. It:
    1. closes any running `LarkCloud.exe`,
    2. runs the tests (and stops if any fail),
    3. builds `dist\LarkCloud\LarkCloud.exe` (a single self-contained file, about 80 MB),
-   4. creates `dist\LarkCloud\config.json` from `config.example.json` if there isn't one yet.
-3. Fill in `app_id` and `app_secret` in `dist\LarkCloud\config.json`.
-4. Hand out the whole `dist\LarkCloud` folder (`LarkCloud.exe` + `config.json`). Put it in a folder the user can write
-   to, not Program Files, so the auto-updater can replace the exe.
+   4. creates `dist\LarkCloud\config.json` from `config.example.json` if there isn't one yet,
+   5. builds `dist\LarkCloud-Setup.exe`, the installer with `LarkCloud.exe` and `config.json` inside.
+3. The first time, fill in `app_id` and `app_secret` in `dist\LarkCloud\config.json` and run `build.bat` again. The
+   installer step is skipped until they're filled in.
+
+### Handing it out to staff
+
+1. Upload `dist\LarkCloud-Setup.exe` to the Lark Wiki, on a page only company staff can open. **It contains the app
+   secret: never put it on GitHub or anywhere public.**
+2. Staff download it, double-click it, click **Next** and **Install**, and the app opens on the sign-in screen. No admin
+   rights are needed. It suggests `%LOCALAPPDATA%\Programs\LarkCloud` and adds a Start menu entry. People can pick another
+   folder, but the installer refuses ones they can't write to (like Program Files), since the auto-updater must be able
+   to replace the exe there, and folders inside `Lark Cloud`.
+3. From then on, updates come from GitHub on their own (see [Releasing an update](#releasing-an-update)). You only need
+   to upload a new installer when `config.json` changes, or so that new staff get a recent version straight away.
+
+The installer isn't code-signed, so Windows may show **"Windows protected your PC"**. Tell staff to click **More info** →
+**Run anyway**. Signing the installer with a code-signing certificate removes that warning.
+
+Running the installer again is safe: it closes the app, puts in the new `config.json`, and never replaces a newer
+`LarkCloud.exe` that the auto-updater already installed. Uninstall from **Settings → Apps**.
 
 ### 2. First run
 
-1. Run `LarkCloud.exe` and sign in: the app shows a code, and you approve it in the browser.
+1. Run `LarkCloud.exe` and sign in: the app shows a code, and you approve it on Lark's sign-in page. The page opens in
+   a Lark desktop window when the Lark app is installed (Lark 7.5 or newer), otherwise in the browser. **Use browser
+   instead** in the sign-in window switches to the browser.
 2. **Add a Lark folder**: pick a Lark folder, keep the suggested PC folder (or choose an empty one) and click **Add folder**.
 3. Explorer opens the folder. Files show with a cloud icon and take no space.
 
@@ -268,7 +288,7 @@ for a newer release.
 1. Bump `<Version>` in `src\LarkCloud.App\LarkCloud.App.csproj`. This is the only place the version lives.
 2. Run `scripts\build.bat`.
 3. On GitHub, go to **Releases** → **new release**, tag it `vX.Y.Z` (the same number as `<Version>`), upload **only**
-   `dist\LarkCloud\LarkCloud.exe` (never `config.json`) and publish. Don't mark it as a draft or a pre-release.
+   `dist\LarkCloud\LarkCloud.exe` (never `config.json` or `LarkCloud-Setup.exe`) and publish. Don't mark it as a draft or a pre-release.
 
 **What happens on staff PCs:**
 
@@ -313,7 +333,8 @@ for a newer release.
 ```
 LarkCloud.sln
 config.example.json          Template for IT's config.json
-scripts/build.bat            Test + build + package into dist\LarkCloud\
+scripts/build.bat            Test + build + package into dist\LarkCloud\ and dist\LarkCloud-Setup.exe
+installer/LarkCloud.iss      Inno Setup script for the staff installer
 src/
   LarkCloud.Core/            Platform-independent logic (net8.0, no Windows dependencies)
     CloudEngine.cs           The two-way sync engine

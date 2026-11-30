@@ -68,7 +68,7 @@ internal sealed record StatusSummary(Tone Tone, string Glyph, string Sentence, s
             new(t, g, sentence, detail, problems, dels, delPair, pairs.Count > 0, paused);
 
         StatusSummary r;
-        if (!m.Configured) r = Make(Tone.Critical, GlyphCritical, "Not set up yet", "Ask IT to finish setting up Lark Cloud Drive (the config.json next to LarkCloud.exe).");
+        if (!m.Configured) r = Make(Tone.Critical, GlyphCritical, "Not set up yet", "Install Lark Cloud Drive with the installer from IT (LarkCloud-Setup.exe in the Lark Wiki).");
         else if (!m.SignedIn) r = Make(Tone.Critical, GlyphCritical, "You're signed out", "Files that are only in Lark can't be opened until you sign in.");
         else if (pairs.Count == 0) r = Make(Tone.Muted, GlyphFolder, "No folders yet",
             m.LockFolders ? "Your IT team chooses which folders appear on this PC." : "Add a Lark folder to see it in File Explorer.");

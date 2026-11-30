@@ -12,7 +12,7 @@
 
         <StackPanel Margin="32,28,32,24">
             <TextBlock Text="Sign in to Lark" Style="{StaticResource SubtitleText}"/>
-            <TextBlock Text="Sign in with your own Lark account in your browser, and check that the page shows this code."
+            <TextBlock x:Name="Intro" Text="Sign in with your own Lark account, and check that the sign-in page shows this code."
                        Style="{StaticResource BodySecondaryText}" Margin="0,8,0,0"/>
 
             <Border Style="{StaticResource Card}" Margin="0,20,0,0" Padding="20,16" MinHeight="88">
@@ -53,11 +53,15 @@
         </StackPanel>
 
         <Border Grid.Row="1" Background="{DynamicResource LayerBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="24,16">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <DockPanel LastChildFill="False">
+            <Button x:Name="Browser" DockPanel.Dock="Left" Content="Use browser instead" Style="{StaticResource SubtleButton}"
+                    Visibility="Collapsed" Click="Browser_Click"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button x:Name="Open" Content="Open Lark sign-in page" Style="{StaticResource AccentButton}" IsDefault="True" IsEnabled="False" Margin="0,0,8,0" Click="Open_Click"/>
                 <Button x:Name="Retry" Content="Try again" Style="{StaticResource AccentButton}" Visibility="Collapsed" Margin="0,0,8,0" Click="Retry_Click"/>
                 <Button x:Name="Cancel" Content="Cancel" MinWidth="96" IsCancel="True"/>
             </StackPanel>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>
